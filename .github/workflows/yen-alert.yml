@@ -24,7 +24,7 @@ jobs:
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       TARGET: "0.230"        # ping when 1 JPY <= this many THB
-      OFFSET: "0"            # Fujiking rate minus market rate (see instructions)
+      OFFSET: "0.027922"            # Fujiking rate minus market rate (see instructions)
     steps:
       - uses: actions/checkout@v4
 
