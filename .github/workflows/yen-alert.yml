@@ -2,29 +2,28 @@ name: Yen rate alert
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # every 15 minutes (GitHub may delay runs a few minutes)
+    # GitHub uses UTC. 00:50 UTC = 07:50 in Bangkok; GitHub usually starts runs a few
+    # minutes late, so the notification should land around 8:00.
+    # To change the time: take your local time, subtract 7 hours, and edit "minute hour".
+    - cron: "50 0 * * *"
   workflow_dispatch:
     inputs:
       test:
-        description: "Send a test notification instead of checking the rate"
+        description: "Send a short test message instead of the real rate report"
         type: boolean
         default: false
 
 permissions:
-  contents: write            # lets the job save state.json so you don't get repeat pings
-
-concurrency:
-  group: yen-alert
-  cancel-in-progress: false
+  contents: read
 
 jobs:
-  check:
+  report:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
       NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      TARGET: "0.230"        # ping when 1 JPY <= this many THB
-      OFFSET: "0.027922"            # Fujiking rate minus market rate (see instructions)
+      TARGET: "0.230"        # "reached" when 1 JPY <= this many THB (with offset applied)
+      OFFSET: "0"            # Fujiking rate minus market rate (see instructions)
     steps:
       - uses: actions/checkout@v4
 
@@ -32,16 +31,6 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
         run: python3 cloud_yen_alert.py --test
 
-      - name: Check rate
+      - name: Send rate report
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.test) }}
         run: python3 cloud_yen_alert.py
-
-      - name: Save alert state
-        run: |
-          if [ -n "$(git status --porcelain state.json)" ]; then
-            git config user.name "yen-alert-bot"
-            git config user.email "yen-alert-bot@users.noreply.github.com"
-            git add state.json
-            git commit -m "Update alert state"
-            git push
-          fi
